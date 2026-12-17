@@ -12,7 +12,7 @@
         {
             "binding": "database",
             "database_name": "database-bark",
-            "database_id": "<unique-ID-for-your-database>"
+            "database_id": "1a34c73b-bfa5-4976-87e8-3352c24111c9"
         }
     ],
     "keep_vars": true,
