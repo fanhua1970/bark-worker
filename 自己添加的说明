@@ -1,0 +1,38 @@
+部署失败原因很明确：最后一行报错，D1 绑定 database 没有填有效的 database_id，Cloudflare 拒绝发布。代码本身没问题，上传大小和绑定都识别到了，就差这一个 ID。
+
+按这一条顺序修：
+
+1. 打开 Cloudflare 控制台，左侧进入 Storage & Databases → D1 SQL Database，找到名为 database-bark 的数据库（没有就点 Create 先建一个，名字就用 database-bark）。
+2. 点进这个数据库，复制页面上显示的 Database ID（一串带连字符的 UUID）。
+3. 打开你仓库里的 wrangler.toml（或 wrangler.jsonc），找到 D1 绑定那一段，改成下面这样，database_id 填刚复制的 ID：
+toml
+[[d1_databases]]
+binding = "database"
+database_name = "database-bark"
+database_id = "把复制的ID填在这里"
+
+4. 保存并提交到仓库，Cloudflare 会自动重新构建部署；或者在控制台的部署页面点 Retry。
+5. 部署成功后日志最后会出现 Worker 的访问地址，打开能访问就说明好了。
+
+注意 binding 必须保持 database，因为你的代码里用的是 env.database，改名会导致程序找不到数据库。如果第 3 步在仓库里找不到 wrangler.toml，把仓库文件列表截图发我，我告诉你改哪个文件。
+
+
+对，就是在 Cloudflare 上改一个环境变量再部署一次。意思是：
+
+ALLOW_NEW_DEVICE 控制别人能不能往你的 Bark 服务器注册新设备。现在它是 true，任何知道你服务器地址的人都能把自己的手机注册进来、用你的服务器推送；改成 false 后，只有你已经注册好的这台手机能用，别人加不进来，你自己的 key 不受影响。
+
+改法按这一条顺序：
+
+1. 打开 Cloudflare 控制台，进入 Workers & Pages → bark-worker → Settings → Variables and Secrets。
+2. 找到 ALLOW_NEW_DEVICE，把值从 true 改成 false，点保存，Cloudflare 会自动重新部署，不用你再跑命令。
+3. 部署完在 Bark App 里点一次 Send Test，还能收到就说明一切正常。
+
+注意顺序：先在 App 里把通知打开、key 生成、测试推送成功，之后再关这个变量；如果先关了，你自己的手机也注册不进去。
+
+
+纠正上一条的改法：不要只在 Cloudflare 控制台改 ALLOW_NEW_DEVICE。你的部署是从仓库走的，变量写在仓库的 wrangler 配置文件里，只改控制台，下次从仓库部署时会被覆盖回 true。按这一条顺序：
+
+1. 先在 Bark App 点 Enable 打开通知、点 Send Test 收到推送，确认 key 已生成。
+2. 打开仓库里的 wrangler.jsonc（没有就找 wrangler.toml），在 vars 里把 ALLOW_NEW_DEVICE 改成 "false"，顺手把 ALLOW_QUERY_NUMS 也改成 "false"（它控制 /info 里是否公开已注册设备数），引号保留。
+3. 提交到仓库，Cloudflare 会自动重新部署。
+4. 部署完再点一次 Send Test，能收到就全部完成了。
